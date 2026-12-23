@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
+import { celdaCsv } from "@/lib/csv";
 import { eliminarPago, guardarPago } from "@/app/admin/actions";
 import { METODOS_PAGO, type MetodoPago, type Pago } from "@/lib/db/types";
 import { diaNum, mesAnio } from "@/lib/admin/format";
@@ -40,9 +41,8 @@ export function PagosView({ pagos, pacientes, hoy, rol, disponible }: { pagos: P
     }
   };
   const csv = () => {
-    const celda = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
     const filas = [["Fecha", "Paciente", "Método", "Concepto", "Monto"], ...delMes.map((p) => [p.fecha, nombre(p.pacienteId), ETIQ[p.metodo], p.concepto, p.monto.toFixed(2)])];
-    const blob = new Blob(["﻿" + filas.map((r) => r.map(celda).join(",")).join("\n")], { type: "text/csv;charset=utf-8" });
+    const blob = new Blob(["﻿" + filas.map((r) => r.map(celdaCsv).join(",")).join("\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `pagos-${mes}.csv`;
