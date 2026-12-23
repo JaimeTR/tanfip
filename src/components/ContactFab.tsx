@@ -35,7 +35,7 @@ export function ContactFab() {
   if (!site.whatsapp) return null;
 
   return (
-    <div ref={ref} className="fixed bottom-4 right-4 z-[55] flex flex-col items-end gap-3 max-md:pointer-events-none max-md:bottom-[calc(5rem+env(safe-area-inset-bottom))] sm:bottom-6 sm:right-6">
+    <div ref={ref} className="pointer-events-none fixed bottom-4 right-4 z-[55] flex flex-col items-end gap-3 max-md:bottom-[calc(5rem+env(safe-area-inset-bottom))] sm:bottom-6 sm:right-6">
       <div
         id="contacto-panel"
         role="dialog"
@@ -119,7 +119,7 @@ export function ContactFab() {
         aria-controls="contacto-panel"
         aria-label={open ? "Cerrar contacto" : "Contactar por WhatsApp o llamada"}
         onClick={() => setOpen((o) => !o)}
-        className="group relative grid size-14 max-md:hidden place-items-center rounded-full bg-[#25d366] text-white shadow-xl shadow-[#128c4a]/40 transition hover:scale-105"
+        className="pointer-events-auto group relative grid size-14 max-md:hidden place-items-center rounded-full bg-[#25d366] text-white shadow-xl shadow-[#128c4a]/40 transition hover:scale-105"
       >
         {!open && <span aria-hidden="true" className="absolute inset-0 -z-10 animate-ping rounded-full bg-[#25d366]/40 [animation-duration:2.6s]" />}
         {open ? (

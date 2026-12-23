@@ -82,7 +82,7 @@ export function MobileNav() {
 
       <div
         ref={panel}
-        id="menu-movil"
+        id="hoja-menu"
         role="dialog"
         aria-modal="true"
         aria-label="Menú"
@@ -166,7 +166,7 @@ export function MobileNav() {
           <WhatsAppIcon className="size-6" />
           WhatsApp
         </button>
-        <button ref={boton} type="button" aria-expanded={open} aria-controls="menu-movil" onClick={() => setOpen((o) => !o)} className={tab(open)}>
+        <button ref={boton} type="button" aria-expanded={open} aria-controls="hoja-menu" onClick={() => setOpen((o) => !o)} className={tab(open)}>
           <Menu />
           Menú
         </button>

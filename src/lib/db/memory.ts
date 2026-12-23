@@ -3,7 +3,7 @@ import { buscarChoque } from "./availability";
 import { crearSemilla, HORARIOS_BASE, SERVICIOS_BASE } from "./seed";
 import {
   ConflictError,
-  type Bloqueo, type Cita, type Db, type Horario, type Nota, type Paciente, type Plan, type Servicio, type SiteSettings, type Solicitud,
+  type Archivo, type Pago, type Usuario, type Bloqueo, type Cita, type Db, type Horario, type Nota, type Paciente, type Plan, type Servicio, type SiteSettings, type Solicitud,
 } from "./types";
 
 type Store = {
@@ -11,7 +11,10 @@ type Store = {
   citas: Cita[]; notas: Nota[]; planes: Plan[]; settings: Partial<SiteSettings>;
 };
 
-const g = globalThis as unknown as { __tanfipMem?: Store };
+const g = globalThis as unknown as { __tanfipMem?: Store; __tanfipPagos?: Pago[]; __tanfipUsuarios?: Map<string, Usuario & { hash: string }>; __tanfipArchivos?: Map<string, { archivo: Archivo; base64: string }> };
+const usuariosMem = () => (g.__tanfipUsuarios ??= new Map());
+const pagosMem = () => (g.__tanfipPagos ??= []);
+const archivos = () => (g.__tanfipArchivos ??= new Map());
 
 function store(): Store {
   if (!g.__tanfipMem) {
@@ -98,6 +101,35 @@ export const memoryDb: Db = {
   async listPlanes(pid) { return clone(store().planes.filter((n) => !pid || n.pacienteId === pid)).sort((a, b) => b.inicio.localeCompare(a.inicio)); },
   async savePlan(p, actor) { return upsert(store().planes, p, actor); },
   async deletePlan(id) { const st = store(); st.planes = st.planes.filter((n) => n.id !== id); },
+
+  async listArchivos(pid) { return [...archivos().values()].map((x) => clone(x.archivo)).filter((a) => a.pacienteId === pid).sort((a, b) => b.creadoEn.localeCompare(a.creadoEn)); },
+  async saveArchivo(a, base64, actor) { const archivo: Archivo = { ...a, id: uid(), creadoEn: now(), creadoPor: actor }; archivos().set(archivo.id, { archivo, base64 }); return clone(archivo); },
+  async getArchivo(id) { const x = archivos().get(id); return x ? clone(x) : null; },
+  async deleteArchivo(id) { archivos().delete(id); },
+
+  async listUsuarios() { return [...usuariosMem().values()].map(({ hash: _h, ...u }) => (void _h, clone(u))).sort((a, b) => a.nombre.localeCompare(b.nombre, "es")); },
+  async getUsuario(id) { const x = usuariosMem().get(id); if (!x) return null; const { hash: _h, ...u } = x; void _h; return clone(u); },
+  async getUsuarioPorEmail(email) { const x = [...usuariosMem().values()].find((u) => u.email === email); return x ? clone(x) : null; },
+  async saveUsuario(u) {
+    const prev = u.id ? usuariosMem().get(u.id) : undefined;
+    if ([...usuariosMem().values()].some((x) => x.email === u.email && x.id !== u.id)) throw new ConflictError("Ya existe un usuario con ese correo.");
+    const nuevo = { id: prev?.id ?? uid(), email: u.email, nombre: u.nombre, rol: u.rol, activo: u.activo, creadoEn: prev?.creadoEn ?? now(), hash: u.hash ?? prev?.hash ?? "" };
+    usuariosMem().set(nuevo.id, nuevo);
+    const { hash: _h, ...pub } = nuevo; void _h;
+    return clone(pub);
+  },
+  async deleteUsuario(id) { usuariosMem().delete(id); },
+
+  async listPagos() { return clone(pagosMem()).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.creadoEn.localeCompare(a.creadoEn)); },
+  async savePago(p, actor) {
+    const lista = pagosMem();
+    const prev = p.id ? lista.find((x) => x.id === p.id) : undefined;
+    if (prev) { Object.assign(prev, p); return clone(prev); }
+    const nuevo: Pago = { ...p, id: uid(), creadoEn: now(), creadoPor: actor };
+    lista.push(nuevo);
+    return clone(nuevo);
+  },
+  async deletePago(id) { g.__tanfipPagos = pagosMem().filter((x) => x.id !== id); },
 
   async getSettings() { return clone(store().settings); },
   async saveSettings(s) { store().settings = { ...store().settings, ...clone(s) }; },

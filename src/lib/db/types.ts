@@ -145,6 +145,41 @@ export type Plan = {
 };
 export type PlanInput = Omit<Plan, "id" | "creadoEn" | "creadoPor" | "actualizadoEn" | "actualizadoPor"> & { id?: string };
 
+export type Usuario = {
+  id: string;
+  email: string;
+  nombre: string;
+  rol: Rol;
+  activo: boolean;
+  creadoEn: string;
+};
+
+export const METODOS_PAGO = ["efectivo", "yape", "plin", "transferencia", "tarjeta"] as const;
+export type MetodoPago = (typeof METODOS_PAGO)[number];
+
+export type Pago = {
+  id: string;
+  pacienteId: string;
+  citaId: string; // "" si no está ligado a una cita
+  monto: number;
+  metodo: MetodoPago;
+  fecha: string;
+  concepto: string;
+  creadoEn: string;
+  creadoPor: string;
+};
+export type PagoInput = Omit<Pago, "id" | "creadoEn" | "creadoPor"> & { id?: string };
+
+export type Archivo = {
+  id: string;
+  pacienteId: string;
+  nombre: string;
+  tipo: string; // MIME
+  tamano: number; // bytes
+  creadoEn: string;
+  creadoPor: string;
+};
+
 /** Textos editables de la web. Todos opcionales; los vacíos usan el valor por defecto de `src/lib/site.ts`. */
 export type SiteSettings = {
   heroTitulo: string;
@@ -155,6 +190,9 @@ export type SiteSettings = {
   horarios: string;
   instagram: string;
   faqs: { q: string; a: string }[];
+  /** Ajustes del panel (opcionales): correo automático de recordatorio y su texto. */
+  recordatorioActivo?: boolean;
+  recordatorioPlantilla?: string;
 };
 
 export type Db = {
@@ -187,6 +225,22 @@ export type Db = {
   listPlanes(pacienteId?: string): Promise<Plan[]>;
   savePlan(p: PlanInput, actor: string): Promise<Plan>;
   deletePlan(id: string, actor: string): Promise<void>;
+  // archivos del paciente (contenido en base64; solo profesional)
+  listArchivos(pacienteId: string): Promise<Archivo[]>;
+  saveArchivo(a: Pick<Archivo, "pacienteId" | "nombre" | "tipo" | "tamano">, base64: string, actor: string): Promise<Archivo>;
+  getArchivo(id: string): Promise<{ archivo: Archivo; base64: string } | null>;
+  deleteArchivo(id: string, actor: string): Promise<void>;
+  // usuarios del panel (modo Neon / local; con Supabase se gestionan en Supabase Auth)
+  listUsuarios(): Promise<Usuario[]>;
+  getUsuario(id: string): Promise<Usuario | null>;
+  /** Para iniciar sesión: incluye el hash de la contraseña. */
+  getUsuarioPorEmail(email: string): Promise<(Usuario & { hash: string }) | null>;
+  saveUsuario(u: { id?: string; email: string; nombre: string; rol: Rol; activo: boolean; hash?: string }): Promise<Usuario>;
+  deleteUsuario(id: string): Promise<void>;
+  // pagos (registro manual)
+  listPagos(): Promise<Pago[]>;
+  savePago(p: PagoInput, actor: string): Promise<Pago>;
+  deletePago(id: string, actor: string): Promise<void>;
   // web
   getSettings(): Promise<Partial<SiteSettings>>;
   saveSettings(s: Partial<SiteSettings>, actor: string): Promise<void>;

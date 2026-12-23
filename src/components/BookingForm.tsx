@@ -3,9 +3,11 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import { createPortal } from "react-dom";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { GRACIAS_KEY } from "./GraciasView";
 import { services, site } from "@/lib/site";
+import { formatoTelefono, limpiarTelefonoInput } from "@/lib/phone";
 import { guardarSonido, sonar, sonidoActivo, suscribirSonido } from "@/lib/sonidos";
 import {
   IconArrow,
@@ -400,7 +402,7 @@ export function BookingForm() {
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-leaf-deep max-md:hidden">
               Paso {step + 1} de {STEPS.length}
             </p>
-            <h3 ref={heading} tabIndex={-1} className="mt-1 font-display text-2xl font-semibold text-teal-deep outline-none sm:text-3xl">
+            <h3 ref={heading} tabIndex={-1} className="mt-1 font-display text-2xl font-semibold text-teal-deep outline-none max-sm:text-center sm:text-3xl">
               {
                 [
                   "¿Qué servicio necesitas?",
@@ -579,7 +581,7 @@ export function BookingForm() {
                         inputMode="tel"
                         autoComplete="tel"
                         value={d.telefono}
-                        onChange={(e) => set("telefono", e.target.value)}
+                        onChange={(e) => set("telefono", limpiarTelefonoInput(e.target.value))}
                         placeholder="Ej. 949 809 459"
                         required
                         aria-invalid={d.telefono !== "" && !phoneOk}
@@ -765,7 +767,7 @@ export function BookingForm() {
                   <div className="grid gap-3 sm:grid-cols-2">
                     <Card Icon={IconClipboard} k="Servicio" v={`${service.title} · ${d.paciente === "nuevo" ? "primera vez" : "paciente"}`} />
                     <Card Icon={IconCalendar} k="Fecha y hora" v={`${cap(day?.label ?? d.fecha)} · ${d.hora}`} />
-                    <Card Icon={IconUser} k="Paciente" v={`${d.nombre} · ${d.edad} años`} sub={`${d.telefono}${d.correo ? ` · ${d.correo}` : ""}`} />
+                    <Card Icon={IconUser} k="Paciente" v={`${d.nombre} · ${d.edad} años`} sub={`${formatoTelefono(d.telefono)}${d.correo ? ` · ${d.correo}` : ""}`} />
                     <Card Icon={IconHeart} k="Motivo" v={d.motivoConsulta} sub={[d.patologia, d.desde].filter(Boolean).join(" · ")} />
                     {d.zonas.length > 0 && <Card Icon={IconShield} k="Zonas" v={d.zonas.join(", ")} wide />}
                     {d.antecedentes && <Card Icon={IconClipboard} k="Antecedentes" v={d.antecedentes} wide />}
@@ -790,7 +792,9 @@ export function BookingForm() {
                     <span className="leading-relaxed text-muted">
                       <IconLock className="mr-1 inline size-4 text-teal" />
                       La información proporcionada será utilizada exclusivamente para fines de registro y atención fisioterapéutica, manteniendo la
-                      confidencialidad de mis datos personales y de salud.
+                      confidencialidad de mis datos personales y de salud. Acepto la{" "}
+                      <Link href="/privacidad" target="_blank" className="font-semibold text-teal-deep underline underline-offset-2">política de privacidad</Link> y los{" "}
+                      <Link href="/terminos" target="_blank" className="font-semibold text-teal-deep underline underline-offset-2">términos y condiciones</Link>.
                     </span>
                   </label>
                   {status === "error" && (

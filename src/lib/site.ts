@@ -17,13 +17,18 @@ export const faqs = [
     a: "Ropa cómoda que te permita moverte. Si tienes informes, exámenes o indicaciones médicas, tráelos para revisarlos en la valoración.",
   },
   {
+    q: "¿Atiendes a domicilio?",
+    a: "Sí. Atendemos a domicilio en toda Lima. Al solicitar tu cita indica tu distrito y te confirmamos la disponibilidad.",
+  },
+  {
     q: "¿Puedo cambiar o cancelar mi cita?",
     a: "Claro. Avísanos con la mayor anticipación posible para reprogramar y dejar el espacio a otra persona.",
   },
 ] as const;
 
 export const site = {
-  url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3100",
+  // En Vercel, si falta NEXT_PUBLIC_SITE_URL se usa el dominio de producción (para canonical, sitemap y datos estructurados).
+  url: (process.env.NEXT_PUBLIC_SITE_URL ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3100")).replace(/\/$/, ""),
   name: "TANFIP",
   tagline: "fisioterapia & pilates",
   owner: "Tania Castro",
@@ -32,6 +37,12 @@ export const site = {
   phoneDisplay: "949 809 459",
   email: "",
   address: "",
+  // Atiende a domicilio en toda Lima (sin consultorio fijo): por eso no hay dirección ni coordenadas.
+  city: "Lima",
+  region: "LIM", // código ISO 3166-2:PE (Lima)
+  country: "PE",
+  lat: 0, // ej. -12.0464 (0 = sin definir)
+  lng: 0, // ej. -77.0428
   hours: "",
   instagram: "", // ej. "https://www.instagram.com/usuario"
   tiktok: "", // ej. "https://www.tiktok.com/@usuario"

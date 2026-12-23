@@ -2,7 +2,7 @@
 // No hay RLS: toda autorización se hace en el servidor (acciones y rutas) antes de llegar aquí.
 import "server-only";
 import { neon } from "@neondatabase/serverless";
-import { ConflictError, type Db } from "./types";
+import { ConflictError, type Archivo, type Db, type Pago, type Usuario } from "./types";
 
 type Row = Record<string, unknown>;
 
@@ -137,6 +137,33 @@ export function createNeonDb(url: string): Db {
     return filas.map((x) => conFicha(x.r as Row, (x.f as Row | null) ?? null));
   };
 
+  // La tabla de archivos se crea sola la primera vez (no hace falta correr una migración a mano).
+  let listoArchivos: Promise<unknown> | null = null;
+  const tablaArchivos = () =>
+    (listoArchivos ??= run(
+      `create table if not exists public.usuarios (
+        id uuid primary key default gen_random_uuid(),
+        email text not null unique, nombre text not null, rol text not null check (rol in ('profesional','recepcion')),
+        hash text not null, activo boolean not null default true, creado_en timestamptz not null default now()
+      )`,
+    ).then(() => run(
+      `create table if not exists public.archivos (
+        id uuid primary key default gen_random_uuid(),
+        paciente_id uuid not null references public.pacientes (id) on delete cascade,
+        nombre text not null, tipo text not null, tamano integer not null, datos bytea not null,
+        creado_en timestamptz not null default now(), creado_por text not null default ''
+      )`,
+    )).then(() => run(
+      `create table if not exists public.pagos (
+        id uuid primary key default gen_random_uuid(),
+        paciente_id uuid not null references public.pacientes (id) on delete cascade,
+        cita_id uuid references public.citas (id) on delete set null,
+        monto numeric(10,2) not null check (monto > 0), metodo text not null, fecha date not null, concepto text not null default '',
+        creado_en timestamptz not null default now(), creado_por text not null default ''
+      )`,
+    )).then(() => run("create index if not exists archivos_paciente_idx on public.archivos (paciente_id)")).catch((e) => { listoArchivos = null; throw e; }));
+  const META = "id, paciente_id, nombre, tipo, tamano, creado_en, creado_por";
+
   return {
     listServicios: () => lista("select * from public.servicios order by nombre"),
     async saveServicio(s) {
@@ -188,6 +215,82 @@ export function createNeonDb(url: string): Db {
     savePlan: (p, actor) => guardarAuditado("plan_tratamiento", p, actor),
     deletePlan: (id) => borrar("plan_tratamiento", id),
 
+    async listArchivos(pid) {
+      await tablaArchivos();
+      return lista<Archivo>(`select ${META} from public.archivos where paciente_id = $1 order by creado_en desc`, [pid]);
+    },
+    async saveArchivo(a, base64, actor) {
+      await tablaArchivos();
+      const f = await run(
+        `insert into public.archivos (paciente_id, nombre, tipo, tamano, datos, creado_por) values ($1, $2, $3, $4, decode($5, 'base64'), $6) returning to_jsonb(archivos) - 'datos' as r`,
+        [a.pacienteId, a.nombre, a.tipo, a.tamano, base64, actor],
+      );
+      return fromRow<Archivo>(f[0]?.r as Row);
+    },
+    async getArchivo(id) {
+      await tablaArchivos();
+      const f = await run(`select to_jsonb(a) - 'datos' as r, encode(datos, 'base64') as b from public.archivos a where id = $1`, [id]);
+      return f[0] ? { archivo: fromRow<Archivo>(f[0].r as Row), base64: f[0].b as string } : null;
+    },
+    async deleteArchivo(id) {
+      await tablaArchivos();
+      await run("delete from public.archivos where id = $1", [id]);
+    },
+    async listUsuarios() {
+      await tablaArchivos();
+      return lista<Usuario>("select id, email, nombre, rol, activo, creado_en from public.usuarios order by nombre");
+    },
+    async getUsuario(id) {
+      await tablaArchivos();
+      return una<Usuario>("select id, email, nombre, rol, activo, creado_en from public.usuarios where id::text = $1", [id]);
+    },
+    async getUsuarioPorEmail(email) {
+      await tablaArchivos();
+      return una<Usuario & { hash: string }>("select id, email, nombre, rol, activo, creado_en, hash from public.usuarios where email = $1", [email]);
+    },
+    async saveUsuario(u) {
+      await tablaArchivos();
+      try {
+        const f = u.id
+          ? await run(
+              "update public.usuarios set email = $1, nombre = $2, rol = $3, activo = $4, hash = coalesce($5, hash) where id::text = $6 returning to_jsonb(usuarios) - 'hash' as r",
+              [u.email, u.nombre, u.rol, u.activo, u.hash ?? null, u.id],
+            )
+          : await run(
+              "insert into public.usuarios (email, nombre, rol, activo, hash) values ($1, $2, $3, $4, $5) returning to_jsonb(usuarios) - 'hash' as r",
+              [u.email, u.nombre, u.rol, u.activo, u.hash ?? ""],
+            );
+        return fromRow<Usuario>(f[0]?.r as Row);
+      } catch (e) {
+        if ((e as Error).message.includes("(23505)")) throw new ConflictError("Ya existe un usuario con ese correo.");
+        throw e;
+      }
+    },
+    async deleteUsuario(id) {
+      await tablaArchivos();
+      await run("delete from public.usuarios where id::text = $1", [id]);
+    },
+    async listPagos() {
+      await tablaArchivos();
+      return (await lista<Pago>("select id, paciente_id, cita_id, monto::float8 as monto, metodo, fecha, concepto, creado_en, creado_por from public.pagos order by fecha desc, creado_en desc"));
+    },
+    async savePago(p, actor) {
+      await tablaArchivos();
+      const f = p.id
+        ? await run(
+            "update public.pagos set paciente_id = $1, cita_id = nullif($2, '')::uuid, monto = $3, metodo = $4, fecha = $5, concepto = $6 where id::text = $7 returning to_jsonb(pagos) as r",
+            [p.pacienteId, p.citaId, p.monto, p.metodo, p.fecha, p.concepto, p.id],
+          )
+        : await run(
+            "insert into public.pagos (paciente_id, cita_id, monto, metodo, fecha, concepto, creado_por) values ($1, nullif($2, '')::uuid, $3, $4, $5, $6, $7) returning to_jsonb(pagos) as r",
+            [p.pacienteId, p.citaId, p.monto, p.metodo, p.fecha, p.concepto, actor],
+          );
+      return fromRow<Pago>(f[0]?.r as Row);
+    },
+    async deletePago(id) {
+      await tablaArchivos();
+      await run("delete from public.pagos where id::text = $1", [id]);
+    },
     async getSettings() {
       const filas = await run("select clave, valor from public.site_settings");
       return Object.fromEntries(filas.map((r) => [r.clave as string, r.valor]));
