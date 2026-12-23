@@ -9,6 +9,7 @@ import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { IconArrow, IconCalendar, IconCheck, IconChat, IconClipboard, IconHeart, IconPilates, IconShield } from "@/components/Icons";
 import { JsonLd } from "@/components/JsonLd";
+import { MobileNav } from "@/components/MobileNav";
 import { Reveal } from "@/components/Reveal";
 import { Slot } from "@/components/Slot";
 import { photo } from "@/lib/photos";
@@ -58,19 +59,19 @@ export default function Home() {
             )}
           </div>
 
-          <div className="mx-auto grid w-full max-w-6xl items-center gap-8 px-4 pb-16 pt-28 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:gap-8 lg:pb-14 lg:pt-24">
+          <div className="mx-auto grid w-full max-w-6xl items-center gap-8 px-4 pb-10 pt-24 sm:px-6 md:pb-16 md:pt-28 lg:grid-cols-[1.1fr_0.9fr] lg:gap-8 lg:pb-14 lg:pt-24">
             <div>
               <p className="rise font-script text-[clamp(2.2rem,1.4rem+2vw,3.2rem)] leading-none text-teal">by {site.owner}</p>
               <RotatingTitle
                 seo="Fisioterapia y Pilates en Mat con Tania Castro"
-                descClassName="rise d3 mt-4 max-w-lg text-lg leading-relaxed text-muted sm:text-xl"
+                descClassName="rise d3 mt-3 max-w-lg text-base leading-relaxed text-muted sm:mt-4 sm:text-xl"
                 className="rise d1 mt-3 font-display text-[clamp(2.25rem,1.3rem+2.8vw,3.75rem)] font-semibold leading-[1.1] text-teal-deep"
               />
-              <div className="rise d4 mt-6 grid gap-3 sm:flex sm:flex-wrap">
+              <div className="rise d4 mt-4 grid gap-3 sm:mt-6 sm:flex sm:flex-wrap">
                 <a href="#agenda" className="btn btn-primary">
                   <IconCalendar className="size-5" /> Solicitar mi cita <IconArrow />
                 </a>
-                <a href="#servicios" className="btn btn-ghost">
+                <a href="#servicios" className="btn btn-ghost max-md:!hidden">
                   <IconClipboard className="size-5" /> Ver servicios
                 </a>
               </div>
@@ -110,11 +111,11 @@ export default function Home() {
         </section>
 
         {/* 2 · SERVICIOS */}
-        <section id="servicios" className="band band-dots mx-auto max-w-6xl px-4 py-20 sm:px-6">
+        <section id="servicios" className="band band-dots mx-auto max-w-6xl px-4 py-14 sm:px-6 md:py-20">
           <Reveal>
             <SectionTitle kicker="Nuestros servicios" title="Tres caminos hacia tu bienestar" />
           </Reveal>
-          <div className="mt-10 grid gap-8 md:grid-cols-2 lg:grid-cols-3">
+          <div className="carrusel-movil mt-8 md:mt-10 md:grid md:grid-cols-2 md:gap-8 lg:grid-cols-3">
             {services.map((s, i) => {
               const Ico = serviceIcon[s.id] ?? IconHeart;
               return (
@@ -130,7 +131,7 @@ export default function Home() {
                       </span>
                       <h3 className="font-display text-2xl font-semibold text-teal-deep">{s.title}</h3>
                       <p className="mt-2 text-muted">{s.lead}</p>
-                      <ul className="mt-5 grid gap-3 text-[0.95rem]">
+                      <ul className="mb-6 mt-5 grid gap-3 text-[0.95rem] md:mb-0">
                         {s.points.map((p) => (
                           <li key={p} className="flex items-start gap-3">
                             <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-leaf/20 text-leaf-deep">
@@ -140,7 +141,7 @@ export default function Home() {
                           </li>
                         ))}
                       </ul>
-                      <a href="#agenda" className="btn btn-ghost mt-8 self-start">
+                      <a href="#agenda" data-servicio={s.id === "personalizado" ? undefined : s.id} className="btn btn-ghost mt-auto self-start max-md:w-full md:mt-8">
                         <IconCalendar className="size-5" /> Agendar <IconArrow />
                       </a>
                     </div>
@@ -284,6 +285,7 @@ export default function Home() {
 
       <Footer />
       <ContactFab />
+      <MobileNav />
     </>
   );
 }

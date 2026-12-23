@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { GRACIAS_KEY } from "./GraciasView";
 import { services, site } from "@/lib/site";
+import { guardarSonido, sonar, sonidoActivo, suscribirSonido } from "@/lib/sonidos";
 import {
   IconArrow,
   IconArrowLeft,
@@ -111,6 +113,78 @@ export function BookingForm() {
   const heading = useRef<HTMLHeadingElement>(null);
   const router = useRouter();
   const first = useRef(true);
+  const [movil, setMovil] = useState(false);
+  const [abierto, setAbierto] = useState(false);
+  const sonido = useSyncExternalStore(suscribirSonido, sonidoActivo, () => true);
+  const form = useRef<HTMLFormElement>(null);
+  const cuerpo = useRef<HTMLDivElement>(null);
+  const tira = useRef<HTMLDivElement>(null);
+  const hoja = movil && abierto;
+
+  // En celular la reserva se abre a pantalla completa.
+  const abrir = (servicio?: string) => {
+    if (servicio) {
+      setD((p) => ({ ...p, servicio }));
+      setStep(0);
+    }
+    setAbierto(true);
+    if (!window.history.state?.reserva) window.history.pushState({ ...window.history.state, reserva: true }, "");
+  };
+  const cerrar = () => window.history.back();
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const onMq = () => setMovil(mq.matches);
+    onMq();
+    mq.addEventListener("change", onMq);
+    // Todos los enlaces "Agendar" de la página abren la hoja.
+    const onClick = (e: MouseEvent) => {
+      const a = (e.target as Element).closest?.('a[href="#agenda"]');
+      if (!a || !mq.matches) return;
+      e.preventDefault();
+      abrir(a.getAttribute("data-servicio") ?? undefined);
+    };
+    // El botón "atrás" del teléfono cierra la hoja sin perder lo escrito.
+    const onPop = () => setAbierto(false);
+    document.addEventListener("click", onClick);
+    window.addEventListener("popstate", onPop);
+    const porEnlace = mq.matches && window.location.hash === "#agenda" ? window.setTimeout(() => abrir()) : 0;
+    return () => {
+      window.clearTimeout(porEnlace);
+      mq.removeEventListener("change", onMq);
+      document.removeEventListener("click", onClick);
+      window.removeEventListener("popstate", onPop);
+    };
+  }, []);
+
+  // Mientras la hoja está abierta: sin scroll de fondo y el resto de la página inactivo.
+  useEffect(() => {
+    if (!hoja) return;
+    const html = document.documentElement;
+    html.style.overflow = "hidden";
+    const resto = Array.from(document.body.children).filter((el): el is HTMLElement => el instanceof HTMLElement && el !== form.current && !el.inert);
+    resto.forEach((el) => (el.inert = true));
+    heading.current?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && window.history.back();
+    window.addEventListener("keydown", onKey);
+    return () => {
+      html.style.overflow = "";
+      resto.forEach((el) => (el.inert = false));
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [hoja]);
+
+  // Cada paso empieza arriba; en el de fecha, el día elegido queda a la vista.
+  useEffect(() => {
+    cuerpo.current?.scrollTo({ top: 0 });
+    const el = tira.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (el && tira.current) tira.current.scrollLeft = el.offsetLeft - tira.current.offsetLeft - 16;
+  }, [step, hoja]);
+
+  const alternarSonido = () => {
+    guardarSonido(!sonido);
+    if (!sonido) sonar("paso");
+  };
 
   useEffect(() => {
     setDays(buildDays());
@@ -141,6 +215,7 @@ export function BookingForm() {
   const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
   const go = (n: number) => {
+    sonar(n > step ? "paso" : "atras");
     setDir(n > step ? "next" : "prev");
     setStep(n);
   };
@@ -159,9 +234,13 @@ export function BookingForm() {
       } catch {
         /* sin sessionStorage: la página de gracias muestra la versión genérica */
       }
+      sonar("exito");
       setStatus("ok");
-      router.push("/gracias");
+      // si la hoja dejó una entrada en el historial, se reemplaza
+      if (window.history.state?.reserva) router.replace("/gracias");
+      else router.push("/gracias");
     } catch {
+      sonar("error");
       setStatus("error");
     }
   }
@@ -215,11 +294,28 @@ export function BookingForm() {
   const label = "grid gap-2 text-sm font-semibold text-teal-deep";
   const cur = STEPS[step];
 
-  return (
+  const botonSonido = (
+    <button type="button" onClick={alternarSonido} aria-pressed={sonido} aria-label="Sonidos de la reserva" className="grid size-10 shrink-0 place-items-center rounded-full bg-white/15 text-white transition active:scale-90">
+      <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M4 9v6h4l5 4V5L8 9H4Z" />
+        <path d={sonido ? "M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" : "m17 9 5 6M22 9l-5 6"} />
+      </svg>
+    </button>
+  );
+
+  const formulario = (
     <form
+      ref={form}
       onSubmit={onSubmit}
+      // un toque suave al elegir cualquier opción
+      onClick={(e) => (e.target as Element).closest("[aria-pressed], .zone-dot") && !(e.target as Element).closest('[aria-label="Sonidos de la reserva"]') && sonar("toque")}
       aria-label="Solicitud de cita y ficha de registro"
-      className="grid overflow-hidden rounded-[2rem] bg-white/90 shadow-2xl shadow-teal-deep/15 ring-1 ring-white lg:grid-cols-[18.5rem_1fr]"
+      {...(hoja ? { role: "dialog", "aria-modal": true } : {})}
+      className={
+        hoja
+          ? "reserva-hoja fixed inset-0 z-[70] flex h-dvh flex-col bg-paper"
+          : "grid overflow-hidden rounded-[2rem] bg-white/90 shadow-2xl shadow-teal-deep/15 ring-1 ring-white lg:grid-cols-[18.5rem_1fr]"
+      }
     >
       {/* PANEL LATERAL (escritorio) */}
       <aside className="relative hidden flex-col overflow-hidden bg-gradient-to-b from-teal to-[#0f4a55] p-8 text-white lg:flex">
@@ -229,6 +325,7 @@ export function BookingForm() {
         <img src="/brand/isotipo-white.svg" alt="" className="relative size-14" />
         <p className="font-script relative mt-3 text-4xl text-leaf">Tu cita</p>
         <p className="relative text-sm text-white/80">Completa estos 6 pasos. Toma menos de 2 minutos.</p>
+        <div className="absolute right-6 top-6">{botonSonido}</div>
 
         <ol className="relative mt-8 grid gap-1" aria-label="Pasos">
           {STEPS.map((s, i) => {
@@ -269,26 +366,38 @@ export function BookingForm() {
 
       </aside>
 
-      <div className="flex min-w-0 flex-col">
+      <div className={`flex min-w-0 flex-col ${hoja ? "min-h-0 flex-1" : ""}`}>
         {/* BARRA DE PROGRESO (móvil) */}
-        <div className="bg-gradient-to-r from-teal to-teal-deep px-5 py-4 text-white lg:hidden">
-          <div className="flex items-center justify-between text-sm font-semibold">
-            <span className="flex items-center gap-2">
-              <cur.Icon className="size-5" /> {cur.label}
+        <div className={`bg-gradient-to-r from-teal to-teal-deep px-4 pb-4 text-white lg:hidden ${hoja ? "pt-[calc(0.75rem+env(safe-area-inset-top))]" : "pt-4"}`}>
+          <div className="flex items-center gap-3">
+            {hoja && (
+              <button type="button" onClick={cerrar} aria-label="Cerrar reserva" className="grid size-10 shrink-0 place-items-center rounded-full bg-white/15 transition active:scale-90">
+                <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </button>
+            )}
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center gap-2 font-semibold leading-tight">
+                <cur.Icon className="size-5 shrink-0" /> {cur.label}
+              </span>
+              <span className="block text-xs text-white/75">
+                Paso {step + 1} de {STEPS.length} · {cur.hint}
+              </span>
             </span>
-            <span className="text-white/80">
-              {step + 1} / {STEPS.length}
-            </span>
+            {botonSonido}
           </div>
-          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/25" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={step + 1}>
-            <div className="h-full rounded-full bg-leaf transition-all duration-500" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
+          <div className="mt-3 flex gap-1.5" role="progressbar" aria-label="Avance de la reserva" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={step + 1}>
+            {STEPS.map((s, i) => (
+              <span key={s.label} className={`h-1.5 flex-1 rounded-full transition-colors duration-500 ${i <= step ? "bg-leaf" : "bg-white/25"}`} />
+            ))}
           </div>
         </div>
 
         {/* CONTENIDO */}
-        <div className="flex-1 p-6 sm:p-9">
+        <div ref={cuerpo} className={`flex-1 p-5 sm:p-9 ${hoja ? "min-h-0 overflow-y-auto overscroll-contain" : ""}`}>
           <div key={step} className={dir === "next" ? "step-next" : "step-prev"}>
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-leaf-deep">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-leaf-deep max-md:hidden">
               Paso {step + 1} de {STEPS.length}
             </p>
             <h3 ref={heading} tabIndex={-1} className="mt-1 font-display text-2xl font-semibold text-teal-deep outline-none sm:text-3xl">
@@ -304,27 +413,27 @@ export function BookingForm() {
               }
             </h3>
 
-            <div className="mt-7">
+            <div className="mt-5 sm:mt-7">
               {/* 0 · SERVICIO */}
               {step === 0 && (
                 <div className="grid gap-7">
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
                     {services.filter((s) => s.id !== "personalizado").map((s, i) => (
                       <button
                         type="button"
                         key={s.id}
                         aria-pressed={d.servicio === s.id}
                         onClick={() => set("servicio", s.id)}
-                        className="opt group/tile hov flex flex-col justify-start overflow-hidden rounded-3xl border-2 border-teal/15 bg-white text-left"
+                        className="opt group/tile hov flex justify-start overflow-hidden rounded-3xl border-2 border-teal/15 bg-white text-left max-sm:items-stretch sm:flex-col"
                       >
-                        <span className="relative block aspect-[16/10] w-full shrink-0 overflow-hidden">
-                          <Image src={`/photos/${s.photo}.webp`} alt={s.alt} fill sizes="(min-width: 640px) 25vw, 90vw" style={{ objectPosition: s.position }} className="object-cover" />
-                          <span className="tick absolute right-3 top-3 grid size-8 place-items-center rounded-full bg-teal text-white shadow-lg">
+                        <span className="relative block min-h-28 w-28 shrink-0 overflow-hidden sm:aspect-[16/10] sm:w-full">
+                          <Image src={`/photos/${s.photo}.webp`} alt={s.alt} fill sizes="(min-width: 640px) 25vw, 7rem" style={{ objectPosition: s.position }} className="object-cover" />
+                          <span className="tick absolute left-2 top-2 grid sm:left-auto sm:right-3 sm:top-3 size-8 place-items-center rounded-full bg-teal text-white shadow-lg">
                             <IconCheck className="size-4" />
                           </span>
                         </span>
-                        <span className="block w-full p-5">
-                          <span className="flex items-center gap-2 font-display text-xl font-semibold text-teal-deep">
+                        <span className="block w-full self-center p-4 sm:self-auto sm:p-5">
+                          <span className="flex items-center gap-2 font-display text-lg font-semibold text-teal-deep sm:text-xl">
                             {i === 0 ? <IconHeart className="size-5" /> : i === 1 ? <IconPilates className="size-5" /> : <IconClipboard className="size-5" />}
                             {s.title}
                           </span>
@@ -359,13 +468,13 @@ export function BookingForm() {
 
               {/* 1 · FECHA Y HORA */}
               {step === 1 && (
-                <div className="grid gap-7">
+                <div className="grid grid-cols-1 gap-7">
                   <div>
                     <p className="mb-3 flex items-center gap-2 text-sm font-semibold text-teal-deep">
                       <IconCalendar className="size-5" /> Día
                     </p>
-                    <div className="grid grid-cols-4 gap-2.5 sm:grid-cols-7" role="group" aria-label="Días disponibles">
-                      {days.length === 0 && Array.from({ length: 7 }).map((_, i) => <span key={i} className="h-24 animate-pulse rounded-2xl bg-teal/10" />)}
+                    <div ref={tira} className="no-scrollbar -mx-5 flex snap-x scroll-px-5 gap-2.5 overflow-x-auto px-5 py-1 sm:mx-0 sm:grid sm:grid-cols-7 sm:overflow-visible sm:p-0" role="group" aria-label="Días disponibles">
+                      {days.length === 0 && Array.from({ length: 7 }).map((_, i) => <span key={i} className="h-24 w-[4.5rem] shrink-0 animate-pulse rounded-2xl bg-teal/10 sm:w-auto" />)}
                       {days.map((x) => {
                         const on = d.fecha === x.iso;
                         return (
@@ -374,7 +483,7 @@ export function BookingForm() {
                             key={x.iso}
                             aria-pressed={on}
                             onClick={() => set("fecha", x.iso)}
-                            className={`opt w-full rounded-2xl border-2 py-3 text-center ${
+                            className={`opt w-[4.5rem] shrink-0 snap-start rounded-2xl border-2 py-3 text-center sm:w-full ${
                               on ? "!border-transparent !bg-gradient-to-br from-teal to-teal-deep text-white" : "border-teal/15 bg-white"
                             }`}
                           >
@@ -394,7 +503,7 @@ export function BookingForm() {
                       <p className="mb-3 flex items-center gap-2 text-sm font-semibold text-teal-deep">
                         <IconClock className="size-5" /> {title as string}
                       </p>
-                      <div className="flex flex-wrap gap-2.5" role="group" aria-label={title as string}>
+                      <div className="grid grid-cols-3 gap-2.5 sm:flex sm:flex-wrap" role="group" aria-label={title as string}>
                         {(list as string[]).map((h) => {
                           const on = d.hora === h;
                           return (
@@ -403,7 +512,7 @@ export function BookingForm() {
                               key={h}
                               aria-pressed={on}
                               onClick={() => set("hora", h)}
-                              className={`opt min-w-[5.5rem] rounded-full border-2 px-5 py-3 text-sm font-semibold ${
+                              className={`opt min-h-12 rounded-full border-2 px-3 py-3 sm:min-w-[5.5rem] sm:px-5 text-sm font-semibold ${
                                 on ? "!border-transparent !bg-gradient-to-br from-teal to-teal-deep text-white" : "border-teal/15 bg-white"
                               }`}
                             >
@@ -565,7 +674,7 @@ export function BookingForm() {
                     <legend className="text-sm font-semibold text-teal-deep">¿Dónde presenta el dolor o molestia?</legend>
                     <p className="mb-4 text-sm text-muted">Toca el muñeco o elige de la lista. Puedes marcar más de una zona.</p>
                     <div className="grid items-center gap-6 sm:grid-cols-[11rem_1fr]">
-                      <svg viewBox="0 0 140 300" className="mx-auto h-72 w-auto drop-shadow-sm" role="img" aria-label="Muñeco para marcar las zonas de dolor">
+                      <svg viewBox="0 0 140 300" className="mx-auto h-64 w-auto touch-manipulation drop-shadow-sm sm:h-72" role="img" aria-label="Muñeco para marcar las zonas de dolor">
                         <g fill="none" stroke="#cfe6e3" strokeLinecap="round" strokeLinejoin="round">
                           <circle cx="70" cy="26" r="17" fill="#cfe6e3" stroke="none" />
                           <path d="M70 43v14" strokeWidth="14" />
@@ -606,7 +715,7 @@ export function BookingForm() {
 
                   <fieldset>
                     <legend className="mb-3 text-sm font-semibold text-teal-deep">¿Desde cuándo presenta el dolor o molestia?</legend>
-                    <div className="grid gap-2 sm:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                       {DESDE.map((m) => (
                         <button
                           type="button"
@@ -696,11 +805,11 @@ export function BookingForm() {
         </div>
 
         {/* BARRA DE ACCIONES */}
-        <div className="sticky bottom-0 flex items-center justify-between gap-3 border-t border-teal/10 bg-white/90 px-6 py-4 backdrop-blur sm:px-9">
-          <button type="button" className="btn btn-ghost" onClick={() => go(step - 1)} style={{ visibility: step === 0 ? "hidden" : "visible" }}>
-            <IconArrowLeft /> Atrás
+        <div className={`sticky bottom-0 flex items-center justify-between gap-3 border-t border-teal/10 bg-white/95 px-4 py-3 backdrop-blur sm:px-9 sm:py-4 ${hoja ? "pb-[calc(0.75rem+env(safe-area-inset-bottom))]" : ""}`}>
+          <button type="button" aria-label="Atrás" className={`btn btn-ghost max-md:size-12 max-md:shrink-0 max-md:!p-0 ${step === 0 ? "max-md:!hidden md:invisible" : ""}`} onClick={() => go(step - 1)}>
+            <IconArrowLeft /> <span className="max-md:hidden">Atrás</span>
           </button>
-          <button type="submit" className="btn btn-primary disabled:cursor-not-allowed disabled:opacity-50" disabled={!valid[step] || status === "sending"}>
+          <button type="submit" className="btn btn-primary disabled:cursor-not-allowed disabled:opacity-50 max-md:flex-1" disabled={!valid[step] || status === "sending"}>
             {step < LAST ? (
               <>
                 Continuar <IconArrow />
@@ -716,6 +825,40 @@ export function BookingForm() {
         </div>
       </div>
     </form>
+  );
+
+  const empezado = step > 0 || !!d.fecha;
+
+  return (
+    <>
+      {/* CELULAR: tarjeta de entrada a la reserva */}
+      <div className="overflow-hidden rounded-[2rem] bg-gradient-to-br from-teal to-[#0f4a55] p-5 text-white shadow-2xl shadow-teal-deep/25 md:hidden">
+        <p className="font-script text-4xl leading-none text-leaf">{empezado ? "Tu cita te espera" : "Elige y agenda"}</p>
+        <p className="mt-1 text-sm text-white/85">{empezado ? `Vas en el paso ${step + 1} de ${STEPS.length}.` : "Toca un servicio para empezar. Menos de 2 minutos."}</p>
+        <div className="mt-4 grid gap-2.5">
+          {services
+            .filter((s) => s.id !== "personalizado")
+            .map((s) => (
+              <button key={s.id} type="button" onClick={() => { sonar("paso"); abrir(s.id); }} className="flex items-center gap-3 rounded-2xl bg-white p-2.5 text-left text-teal-deep transition active:scale-[0.97]">
+                <span className="relative size-16 shrink-0 overflow-hidden rounded-xl">
+                  <Image src={`/photos/${s.photo}.webp`} alt="" fill sizes="4rem" style={{ objectPosition: s.position }} className="object-cover" />
+                </span>
+                <span className="min-w-0 flex-1 font-display text-lg font-semibold">{s.title}</span>
+                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-teal/10">
+                  <IconArrow />
+                </span>
+              </button>
+            ))}
+        </div>
+        {empezado && (
+          <button type="button" onClick={() => { sonar("paso"); abrir(); }} className="btn mt-3 w-full bg-leaf !text-ink">
+            Continuar mi reserva <IconArrow />
+          </button>
+        )}
+      </div>
+
+      {hoja ? createPortal(formulario, document.body) : <div className="max-md:hidden">{formulario}</div>}
+    </>
   );
 }
 

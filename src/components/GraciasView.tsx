@@ -42,6 +42,16 @@ export function GraciasView() {
         <div className="absolute -bottom-32 -left-24 size-[28rem] rounded-full bg-teal/15 blur-3xl" />
       </div>
 
+      <div aria-hidden="true" className="pointer-events-none overflow-hidden">
+        {Array.from({ length: 36 }, (_, i) => (
+          <span
+            key={i}
+            className="confeti"
+            style={{ left: `${(i * 37) % 100}%`, background: ["#1b7f8e", "#8bb93e", "#5f9a3a", "#f2c14e"][i % 4], animationDelay: `${(i % 9) * 0.12}s` }}
+          />
+        ))}
+      </div>
+
       <header className="w-full max-w-3xl">
         <Link href="/" aria-label="TANFIP, volver al inicio" className="inline-block">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -49,7 +59,7 @@ export function GraciasView() {
         </Link>
       </header>
 
-      <section className="rise mt-8 w-full max-w-3xl overflow-hidden rounded-[2.5rem] bg-white/90 p-8 text-center shadow-2xl shadow-teal-deep/15 ring-1 ring-white sm:p-12">
+      <section className="rise mt-6 w-full max-w-3xl overflow-hidden rounded-[2.5rem] bg-white/90 p-6 text-center shadow-2xl shadow-teal-deep/15 ring-1 ring-white sm:p-12">
         <span className="relative mx-auto grid size-24 place-items-center rounded-full bg-gradient-to-br from-leaf to-leaf-deep text-white shadow-xl">
           <span aria-hidden="true" className="absolute inset-0 animate-ping rounded-full bg-leaf/30 [animation-duration:2.4s]" />
           <IconCheck className="relative size-12" />
@@ -62,7 +72,7 @@ export function GraciasView() {
         </p>
 
         {r && (
-          <dl className="mx-auto mt-7 grid max-w-xl gap-3 rounded-3xl bg-mint/70 p-5 text-left sm:grid-cols-3">
+          <dl className="mx-auto mt-7 grid max-w-xl grid-cols-1 gap-3 rounded-3xl bg-mint/70 p-5 text-left sm:grid-cols-3">
             {[
               ["Servicio", r.servicio],
               ["Día", r.fecha],
@@ -76,7 +86,7 @@ export function GraciasView() {
           </dl>
         )}
 
-        <div className="mt-8 flex flex-wrap justify-center gap-3">
+        <div className="mt-8 grid gap-3 sm:flex sm:flex-wrap sm:justify-center">
           {site.whatsapp && (
             <a
               href={waLink(msg)}

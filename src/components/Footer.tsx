@@ -22,7 +22,7 @@ export function Footer() {
   if (site.tiktok) contacts.push({ Icon: TikTokIcon, label: "TikTok", href: site.tiktok });
 
   return (
-    <footer className="relative mt-24 text-white">
+    <footer className="relative mt-12 text-white md:mt-24">
       <div className="relative overflow-hidden bg-gradient-to-br from-teal-deep via-[#175f6c] to-[#0f4a55]">
         <div className="pointer-events-none absolute -right-24 -top-24 size-96 rounded-full bg-leaf/10 blur-2xl" aria-hidden="true" />
         <div className="pointer-events-none absolute -bottom-32 -left-20 size-96 rounded-full bg-white/5 blur-2xl" aria-hidden="true" />
@@ -42,8 +42,8 @@ export function Footer() {
           </Reveal>
 
           {/* columnas */}
-          <div className="grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_1.2fr]">
-            <div>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-8 py-10 sm:gap-10 sm:py-14 lg:grid-cols-[1.3fr_1fr_1fr_1.2fr]">
+            <div className="max-sm:col-span-2 max-sm:flex max-sm:justify-center">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/brand/logo-vertical-white.svg" alt="TANFIP fisioterapia & pilates by Tania Castro" className="h-36 w-auto" />
             </div>
@@ -75,7 +75,7 @@ export function Footer() {
               </ul>
             </nav>
 
-            <div>
+            <div className="max-sm:col-span-2">
               <h2 className={col}>Contacto</h2>
               <ul className="mt-4 grid gap-3 text-sm">
                 {contacts.map(({ Icon, label, href }) => (
@@ -95,7 +95,7 @@ export function Footer() {
           </div>
 
           {/* barra inferior: una sola línea */}
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-white/15 pb-24 pt-5 text-xs sm:pb-5 text-white/65">
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-white/15 pb-5 pt-5 text-xs text-white/65">
             <p>
               © 2026 TANFIP · Fisioterapia &amp; Pilates · by {site.owner}
             </p>

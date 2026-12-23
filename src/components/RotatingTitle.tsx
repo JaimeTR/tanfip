@@ -51,7 +51,7 @@ export function RotatingTitle({ seo, className = "", descClassName = "" }: { seo
           <span className="block text-leaf-deep">{f.l2}</span>
         </span>
       </h1>
-      <p className={`${descClassName} min-h-[8.5rem] sm:min-h-[7.5rem] ${anim}`}>{f.desc}</p>
+      <p className={`${descClassName} min-h-[6.6rem] sm:min-h-[7.5rem] ${anim}`}>{f.desc}</p>
     </>
   );
 }

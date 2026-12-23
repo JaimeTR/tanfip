@@ -2,7 +2,7 @@
 export const faqs = [
   {
     q: "¿Cómo agendo mi cita?",
-    a: "Completa el formulario en línea en cuatro pasos: elige el servicio, el día y la hora, deja tus datos y confirma. Tania te contactará para confirmar la disponibilidad.",
+    a: "Completa el formulario en línea en seis pasos: elige el servicio, el día y la hora, deja tus datos y confirma. Tania te contactará para confirmar la disponibilidad.",
   },
   {
     q: "¿Qué diferencia hay entre Fisioterapia y Pilates en Mat?",
